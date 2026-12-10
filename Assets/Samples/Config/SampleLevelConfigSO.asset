@@ -12,9 +12,81 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1f2878de84a784e4abef800c5cd18b7d, type: 3}
   m_Name: SampleLevelConfigSO
   m_EditorClassIdentifier: NFramework.Config.Sample::NFramework.Config.Sample.SampleLevelConfigSO
-  _datas: []
-  _sheetId: 
-  _isSheetIdEncrypted: 0
-  _gridId: 
-  _tsvCachePath: 
-  _jsonCachePath: 
+  _category: Default
+  _useEnvironmentConfigs: 0
+  _defaultSource:
+    _type: 1
+    _localSettings:
+      _targetFilePath: 
+    _googleSheetSettings:
+      _googleSheetUrl: https://docs.google.com/spreadsheets/d/1uO-UvOPCSxUY46PVHrdvmjWcLaDqflMXUG05fjt2I3A/edit?gid=0#gid=0
+      _publishTsvUrl: https://docs.google.com/spreadsheets/d/e/2PACX-1vTukgn414Q1kOTXDeUb2sft_GscsX6Z8m-tXaGNTGRYi13OOX8LidD5DeMyj6KLDkm4bqG1NZkJEF1p/pub?gid=1475123838&single=true&output=tsv
+      _cacheFile: 0
+      _cachePath: 
+      _isConvertJson: 0
+  _devSource:
+    _type: 0
+    _localSettings:
+      _targetFilePath: 
+    _googleSheetSettings:
+      _googleSheetUrl: 
+      _publishTsvUrl: 
+      _cacheFile: 0
+      _cachePath: 
+      _isConvertJson: 0
+  _stagingSource:
+    _type: 0
+    _localSettings:
+      _targetFilePath: 
+    _googleSheetSettings:
+      _googleSheetUrl: 
+      _publishTsvUrl: 
+      _cacheFile: 0
+      _cachePath: 
+      _isConvertJson: 0
+  _prodSource:
+    _type: 0
+    _localSettings:
+      _targetFilePath: 
+    _googleSheetSettings:
+      _googleSheetUrl: 
+      _publishTsvUrl: 
+      _cacheFile: 0
+      _cachePath: 
+      _isConvertJson: 0
+  _lastSyncedTime: 2026-12-10 09:27:44
+  _lastSyncedEnvironment: 0
+  _items:
+  - _levelId: 1
+    _levelName: Green Meadow
+    _recommendedPower: 100
+    _energyCost: 5
+    _isBossLevel: 0
+    _rewards:
+    - Gold
+    - Iron Sword
+  - _levelId: 2
+    _levelName: Dark Forest
+    _recommendedPower: 250
+    _energyCost: 8
+    _isBossLevel: 0
+    _rewards:
+    - Gold
+    - Health Potion
+  - _levelId: 3
+    _levelName: Goblin Stronghold
+    _recommendedPower: 500
+    _energyCost: 12
+    _isBossLevel: 1
+    _rewards:
+    - Gold
+    - Mana Elixir
+    - Dragon Shield
+  - _levelId: 4
+    _levelName: Volcano Peak
+    _recommendedPower: 1200
+    _energyCost: 20
+    _isBossLevel: 1
+    _rewards:
+    - Gold
+    - Shadow Cloak

@@ -12,9 +12,93 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d47bed8c00a5d4be5b2849c4901b0483, type: 3}
   m_Name: SampleItemConfigSO
   m_EditorClassIdentifier: NFramework.Config.Sample::NFramework.Config.Sample.SampleItemConfigSO
-  _datas: []
-  _sheetId: 
-  _isSheetIdEncrypted: 0
-  _gridId: 
-  _tsvCachePath: 
-  _jsonCachePath: 
+  _category: Default
+  _useEnvironmentConfigs: 0
+  _defaultSource:
+    _type: 1
+    _localSettings:
+      _targetFilePath: 
+    _googleSheetSettings:
+      _googleSheetUrl: https://docs.google.com/spreadsheets/d/1uO-UvOPCSxUY46PVHrdvmjWcLaDqflMXUG05fjt2I3A/edit?gid=0#gid=0
+      _publishTsvUrl: https://docs.google.com/spreadsheets/d/e/2PACX-1vTukgn414Q1kOTXDeUb2sft_GscsX6Z8m-tXaGNTGRYi13OOX8LidD5DeMyj6KLDkm4bqG1NZkJEF1p/pub?gid=0&single=true&output=tsv
+      _cacheFile: 0
+      _cachePath: 
+      _isConvertJson: 0
+  _devSource:
+    _type: 0
+    _localSettings:
+      _targetFilePath: 
+    _googleSheetSettings:
+      _googleSheetUrl: 
+      _publishTsvUrl: 
+      _cacheFile: 0
+      _cachePath: 
+      _isConvertJson: 0
+  _stagingSource:
+    _type: 0
+    _localSettings:
+      _targetFilePath: 
+    _googleSheetSettings:
+      _googleSheetUrl: 
+      _publishTsvUrl: 
+      _cacheFile: 0
+      _cachePath: 
+      _isConvertJson: 0
+  _prodSource:
+    _type: 0
+    _localSettings:
+      _targetFilePath: 
+    _googleSheetSettings:
+      _googleSheetUrl: 
+      _publishTsvUrl: 
+      _cacheFile: 0
+      _cachePath: 
+      _isConvertJson: 0
+  _lastSyncedTime: 2026-12-10 09:27:43
+  _lastSyncedEnvironment: 0
+  _items:
+  - _id: 1
+    _name: Iron Sword
+    _rarity: 0
+    _price: 100
+    _isAvailable: 1
+    _tags:
+    - Weapon
+    - Melee
+    _description: A sturdy iron blade for beginners.
+  - _id: 2
+    _name: Health Potion
+    _rarity: 0
+    _price: 25.5
+    _isAvailable: 1
+    _tags:
+    - Consumable
+    - Healing
+    _description: Restores 50 HP immediately.
+  - _id: 3
+    _name: Dragon Shield
+    _rarity: 2
+    _price: 1250
+    _isAvailable: 1
+    _tags:
+    - Armor
+    - FireResist
+    _description: Forged from ancient dragon scales.
+  - _id: 4
+    _name: Mana Elixir
+    _rarity: 1
+    _price: 150
+    _isAvailable: 0
+    _tags:
+    - Consumable
+    - Mana
+    _description: Restores 100 MP over 5 seconds.
+  - _id: 5
+    _name: Shadow Cloak
+    _rarity: 3
+    _price: 3500
+    _isAvailable: 1
+    _tags:
+    - Armor
+    - Stealth
+    _description: Grants temporary invisibility in dark areas.

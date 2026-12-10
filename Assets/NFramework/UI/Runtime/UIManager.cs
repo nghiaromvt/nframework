@@ -1,7 +1,5 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using Sirenix.OdinInspector;
@@ -10,6 +8,9 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
+#endif
+#if UNITY_EDITOR
+using UnityEditor;
 #endif
 
 namespace NFramework.UI
@@ -29,14 +30,11 @@ namespace NFramework.UI
         #region Nested Types
 
         [Serializable]
-        private class UILayerInfo
+        private class UILayerEntry
         {
             public UILayer Layer;
-            public bool OverrideSorting;
-            [ShowIf(nameof(OverrideSorting)), ValueDropdown("SortingLayers")] public string SortingLayer;
-            [ShowIf(nameof(OverrideSorting))] public int OrderInLayer;
-            
-            private static IEnumerable SortingLayers() => UnityEngine.SortingLayer.layers.Select(layer => layer.name).ToArray();
+            public RectTransform Container;
+            public CanvasGroup CanvasGroup;
         }
 
         #endregion
@@ -51,7 +49,7 @@ namespace NFramework.UI
 
         #region Fields
 
-        [SerializeField] private List<UILayerInfo> _uiLayerOrders = new();
+        [SerializeField] private List<UILayerEntry> _uiLayers = new();
         
         private readonly Dictionary<string, Stack<UIView>> _cachedView = new();
         private readonly Dictionary<UILayer, List<UIView>> _openedView = new();
@@ -108,27 +106,8 @@ namespace NFramework.UI
         {
             base.Awake();
 
-            foreach (var uiLayerInfo in _uiLayerOrders)
-            {
-                var rectTf = new GameObject(uiLayerInfo.Layer.ToString(), typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster), typeof(CanvasGroup))
-                    .GetComponent<RectTransform>();
-                rectTf.SetParent(transform);
-                rectTf.StretchFullParent();
-
-                if (uiLayerInfo.OverrideSorting)
-                {
-                    var canvas = rectTf.GetComponent<Canvas>();
-                    canvas.overrideSorting = true;
-                    canvas.sortingLayerName = uiLayerInfo.SortingLayer;
-                    canvas.sortingOrder = uiLayerInfo.OrderInLayer;
-                }
-
-                I._layerRectTfDict[uiLayerInfo.Layer] = rectTf;
-                I._openedView.Add(uiLayerInfo.Layer, new List<UIView>());
-                I._layerCanvasGroups.Add(rectTf.GetComponent<CanvasGroup>());
-            }
-            
-            gameObject.SetLayerRecursively(gameObject.layer);
+            if (!InitializeLayers())
+                return;
 
 #if ADDRESSABLES
             AddressablesLoader.BeforeApplicationQuitting += CleanupAddressableHandles;
@@ -154,18 +133,6 @@ namespace NFramework.UI
             _addressablePrefabHandles.Clear();
 #endif
         }
-
-#if UNITY_EDITOR
-        private void OnValidate()
-        {
-            if (_uiLayerOrders == null || _uiLayerOrders.Count == 0)
-            {
-                _uiLayerOrders = new List<UILayerInfo>();
-                foreach (UILayer layer in Enum.GetValues(typeof(UILayer)))
-                    _uiLayerOrders.Add(new UILayerInfo { Layer = layer });
-            }
-        }
-#endif
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatic()
@@ -700,7 +667,158 @@ namespace NFramework.UI
 
         #endregion
 
+        #region Custom Methods - Editor
+
+#if UNITY_EDITOR
+        [Button]
+        [DisableInPlayMode]
+        public void SetupLayers()
+        {
+            if (Application.isPlaying)
+                return;
+
+            Undo.IncrementCurrentGroup();
+            int undoGroup = Undo.GetCurrentGroup();
+            Undo.SetCurrentGroupName("Setup UI Layers");
+            Undo.RecordObject(this, "Setup UI Layers");
+
+            var newEntries = new List<UILayerEntry>();
+            var claimedContainers = new HashSet<RectTransform>();
+            int lastLayerSiblingIndex = -1;
+
+            foreach (UILayer layer in Enum.GetValues(typeof(UILayer)))
+            {
+                RectTransform rectTf = FindExistingLayerContainer(layer, claimedContainers);
+                bool isNew = rectTf == null;
+
+                if (isNew)
+                {
+                    var go = new GameObject(layer.ToString(), typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster), typeof(CanvasGroup));
+                    go.layer = gameObject.layer;
+                    Undo.RegisterCreatedObjectUndo(go, "Setup UI Layers");
+                    Undo.SetTransformParent(go.transform, transform, "Setup UI Layers");
+
+                    rectTf = go.GetComponent<RectTransform>();
+                    rectTf.StretchFullParent();
+
+                    var canvas = go.GetComponent<Canvas>();
+                    canvas.overrideSorting = false;
+
+                    rectTf.SetSiblingIndex(lastLayerSiblingIndex >= 0 ? lastLayerSiblingIndex + 1 : 0);
+                }
+                else
+                {
+                    EnsureRequiredLayerComponent<Canvas>(rectTf.gameObject);
+                    EnsureRequiredLayerComponent<GraphicRaycaster>(rectTf.gameObject);
+                }
+
+                var canvasGroup = EnsureRequiredLayerComponent<CanvasGroup>(rectTf.gameObject);
+
+                claimedContainers.Add(rectTf);
+                lastLayerSiblingIndex = rectTf.GetSiblingIndex();
+                newEntries.Add(new UILayerEntry
+                {
+                    Layer = layer,
+                    Container = rectTf,
+                    CanvasGroup = canvasGroup,
+                });
+            }
+
+            _uiLayers = newEntries;
+            EditorUtility.SetDirty(this);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(this);
+            Undo.CollapseUndoOperations(undoGroup);
+        }
+
+        private RectTransform FindExistingLayerContainer(UILayer layer, HashSet<RectTransform> claimedContainers)
+        {
+            if (_uiLayers != null)
+            {
+                foreach (var entry in _uiLayers)
+                {
+                    if (entry != null &&
+                        entry.Layer == layer &&
+                        entry.Container != null &&
+                        entry.Container.parent == transform &&
+                        !claimedContainers.Contains(entry.Container))
+                    {
+                        return entry.Container;
+                    }
+                }
+            }
+
+            var child = transform.Find(layer.ToString());
+            if (child != null &&
+                child.TryGetComponent<RectTransform>(out var rectTf) &&
+                !claimedContainers.Contains(rectTf))
+            {
+                return rectTf;
+            }
+
+            return null;
+        }
+
+        private static T EnsureRequiredLayerComponent<T>(GameObject go) where T : Component
+        {
+            if (!go.TryGetComponent<T>(out var component))
+                component = Undo.AddComponent<T>(go);
+
+            return component;
+        }
+#endif
+
+        #endregion
+
         #region Custom Methods - Private Helpers
+
+        private bool InitializeLayers()
+        {
+            if (_uiLayers == null || _uiLayers.Count == 0)
+            {
+                LogError("UIManager has no configured UI layers. Click SetupLayers in the Inspector.");
+                return false;
+            }
+
+            foreach (var entry in _uiLayers)
+            {
+                if (entry == null || entry.Container == null || entry.CanvasGroup == null)
+                {
+                    LogError($"UIManager layer entry [{entry?.Layer}] has a null Container or CanvasGroup. Click SetupLayers in the Inspector.");
+                    ClearLayerRuntimeState();
+                    return false;
+                }
+
+                if (_layerRectTfDict.ContainsKey(entry.Layer))
+                {
+                    LogError($"UIManager contains duplicate UILayer entry [{entry.Layer}].");
+                    ClearLayerRuntimeState();
+                    return false;
+                }
+
+                _layerRectTfDict[entry.Layer] = entry.Container;
+                _openedView.Add(entry.Layer, new List<UIView>());
+                _layerCanvasGroups.Add(entry.CanvasGroup);
+            }
+
+            foreach (UILayer layer in Enum.GetValues(typeof(UILayer)))
+            {
+                if (!_layerRectTfDict.ContainsKey(layer))
+                {
+                    LogError($"UIManager is missing required UILayer [{layer}]. Click SetupLayers in the Inspector.");
+                    ClearLayerRuntimeState();
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private void ClearLayerRuntimeState()
+        {
+            _layerRectTfDict.Clear();
+            _openedView.Clear();
+            _layerCanvasGroups.Clear();
+        }
 
         private static CancellationToken ResolveToken(CancellationToken token)
         {

@@ -49,7 +49,7 @@ UIManager (SingletonMono)
 └── AlwaysOnTop Layer
 ```
 
-Mỗi layer là một `RectTransform` con chứa `Canvas`, `GraphicRaycaster`, và `CanvasGroup`, được tạo tự động trong `Awake()` dựa trên cấu hình `_uiLayerOrders`.
+Mỗi layer là một `RectTransform` con chứa `Canvas`, `GraphicRaycaster`, và `CanvasGroup`, được tạo sẵn trong Editor thông qua nút **`SetupLayers`** trên `UIManager` và lưu tham chiếu trong `_uiLayers`. Các GameObject sibling tùy chỉnh (ví dụ `FirstLoadingScreen`) được giữ nguyên khi chạy `SetupLayers`. Tại runtime, `Awake()` không tự tạo GameObject mà kiểm tra fail-fast toàn bộ các `UILayer` và báo lỗi nếu thiếu hoặc chưa setup.
 
 ## Các Lớp Liên Quan
 
@@ -72,7 +72,8 @@ Mỗi layer là một `RectTransform` con chứa `Canvas`, `GraphicRaycaster`, v
 1. Tạo một **GameObject** trong scene với các component: `Canvas`, `CanvasScaler`, `GraphicRaycaster`.
 2. Gắn component **UIManager** vào GameObject đó.
 3. Cấu hình trong Inspector:
-   - `UI Layer Orders` — Thêm các layer cần dùng, có thể override sorting order.
+   - Nhấn nút **`SetupLayers`** trong Inspector của `UIManager` để tạo các GameObject layer con (`Background`, `Screen`, `Popup`, `Loading`, `AlwaysOnTop`) và gán vào `_uiLayers`.
+   - Để tùy chỉnh sorting (`Override Sorting`, `Sorting Layer`, `Order in Layer`), chỉnh trực tiếp trên component `Canvas` của từng GameObject layer con.
    - *Không cần thiết lập Root Folder*: Hệ thống tự động xác định đường dẫn tài nguyên dựa trên vị trí tương đối trong `Resources/` hoặc Addressable Address. File UI prefab có thể đặt ở bất kỳ thư mục nào trong dự án.
 
 ---
@@ -398,7 +399,7 @@ UIManager.OpenResources(UIDefine.SettingsPopup);
 
 ## Sample Scene
 
-Scene mẫu tại: `Assets/NFramework/UI/Sample/UISample.unity`
+Scene mẫu tại: `Assets/Samples/UI/UISample.unity`
 
 Bao gồm:
 - **`SampleMenuView`**: Kế thừa `UIView` thuộc layer `UILayer.Screen`, hiển thị menu với nút "Open Popup", nút "Action", và dòng text status.
