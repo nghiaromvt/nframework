@@ -8,13 +8,11 @@ namespace NFramework.Core.Tests
     public class TsvIntegrationTests
     {
         private string _tempTsvFile;
-        private string _tempCacheFile;
 
         [SetUp]
         public void SetUp()
         {
             _tempTsvFile = Path.Combine(Application.temporaryCachePath, "test_items.tsv");
-            _tempCacheFile = Path.Combine(Application.temporaryCachePath, "test_cache.tsv");
 
             var tsvContent =
                 "# Sample Items TSV\n" +
@@ -33,18 +31,13 @@ namespace NFramework.Core.Tests
             {
                 File.Delete(_tempTsvFile);
             }
-
-            if (File.Exists(_tempCacheFile))
-            {
-                File.Delete(_tempCacheFile);
-            }
         }
 
         [Test]
         public void Fetch_LocalFile_PopulatesItemsAndUpdatesMetadata()
         {
             var so = ScriptableObject.CreateInstance<SampleItemTableSO>();
-            so.TsvPath = _tempTsvFile;
+            so.DefaultSource.LocalSettings.TargetFilePath = _tempTsvFile;
             so.Category = "Equipment";
 
             so.Fetch();
@@ -74,27 +67,10 @@ namespace NFramework.Core.Tests
         }
 
         [Test]
-        public void Fetch_WithCacheEnabled_WritesCacheFile()
-        {
-            var so = ScriptableObject.CreateInstance<SampleItemTableSO>();
-            so.TsvPath = _tempTsvFile;
-            so.EnableCache = true;
-            so.CachePath = _tempCacheFile;
-
-            so.Fetch();
-
-            Assert.IsTrue(File.Exists(_tempCacheFile));
-            var cachedText = File.ReadAllText(_tempCacheFile);
-            Assert.IsTrue(cachedText.Contains("Excalibur"));
-
-            Object.DestroyImmediate(so);
-        }
-
-        [Test]
         public async System.Threading.Tasks.Task FetchAsync_LocalFile_PopulatesItemsAndUpdatesMetadata()
         {
             var so = ScriptableObject.CreateInstance<SampleItemTableSO>();
-            so.TsvPath = _tempTsvFile;
+            so.DefaultSource.LocalSettings.TargetFilePath = _tempTsvFile;
             so.Category = "Equipment";
 
             await so.FetchAsync();
@@ -111,7 +87,7 @@ namespace NFramework.Core.Tests
         public void Fetch_InvalidLocalFile_LogsErrorAndThrowsFileNotFound()
         {
             var so = ScriptableObject.CreateInstance<SampleItemTableSO>();
-            so.TsvPath = Path.Combine(Application.temporaryCachePath, "non_existent_file.tsv");
+            so.DefaultSource.LocalSettings.TargetFilePath = Path.Combine(Application.temporaryCachePath, "non_existent_file.tsv");
 
             LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex(".*File not found.*"));
             Assert.Throws<FileNotFoundException>(() => so.Fetch());

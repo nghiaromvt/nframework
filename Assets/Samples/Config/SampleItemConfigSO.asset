@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d47bed8c00a5d4be5b2849c4901b0483, type: 3}
+  m_Name: SampleItemConfigSO
+  m_EditorClassIdentifier: NFramework.Config.Sample::NFramework.Config.Sample.SampleItemConfigSO
+  _datas: []
+  _sheetId: 
+  _isSheetIdEncrypted: 0
+  _gridId: 
+  _tsvCachePath: 
+  _jsonCachePath: 

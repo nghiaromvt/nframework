@@ -7,7 +7,7 @@ using MoreMountains.NiceVibrations;
 
 namespace NFramework
 {
-    public class VibrationManager : SingletonMono<VibrationManager>
+    public class VibrationManager : PersistentSingletonMono<VibrationManager>
     {
         public enum HapticType 
         { 

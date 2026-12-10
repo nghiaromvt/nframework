@@ -36,6 +36,7 @@ namespace NFramework.Core.Tests
     [CreateAssetMenu(fileName = "SampleItemTableSO", menuName = "NFramework/Samples/SampleItemTableSO")]
     public class SampleItemTableSO : TsvConfigSO<SampleItemData>
     {
+#if UNITY_EDITOR
         public bool AfterFetchedCalled { get; private set; }
 
         protected override void OnAfterFetched()
@@ -43,5 +44,6 @@ namespace NFramework.Core.Tests
             base.OnAfterFetched();
             AfterFetchedCalled = true;
         }
+#endif
     }
 }

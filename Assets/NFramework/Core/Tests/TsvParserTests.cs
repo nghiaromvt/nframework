@@ -80,37 +80,6 @@ namespace NFramework.Core.Tests
         }
 
         [Test]
-        public void NormalizeGoogleSheetUrl_StandardEditUrlWithGid_NormalizesCorrectly()
-        {
-            var input = "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit#gid=123456789";
-            var expected = "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/export?format=tsv&gid=123456789";
-
-            var actual = TsvParser.NormalizeGoogleSheetUrl(input);
-
-            Assert.AreEqual(expected, actual);
-        }
-
-        [Test]
-        public void NormalizeGoogleSheetUrl_EditUrlWithoutGid_DefaultsGidToZero()
-        {
-            var input = "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit";
-            var expected = "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/export?format=tsv&gid=0";
-
-            var actual = TsvParser.NormalizeGoogleSheetUrl(input);
-
-            Assert.AreEqual(expected, actual);
-        }
-
-        [Test]
-        public void NormalizeGoogleSheetUrl_NonGoogleSheetUrl_ReturnsOriginal()
-        {
-            var input = "https://example.com/data.tsv";
-            var actual = TsvParser.NormalizeGoogleSheetUrl(input);
-
-            Assert.AreEqual(input, actual);
-        }
-
-        [Test]
         public void IsWebUrl_DetectsHttpAndHttps()
         {
             Assert.IsTrue(TsvParser.IsWebUrl("http://example.com/test.tsv"));

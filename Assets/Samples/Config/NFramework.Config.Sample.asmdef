@@ -1,0 +1,16 @@
+{
+    "name": "NFramework.Config.Sample",
+    "rootNamespace": "NFramework.Config.Sample",
+    "references": [
+        "GUID:95d5fecb40553fa48aca43a2fc5e8c88"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

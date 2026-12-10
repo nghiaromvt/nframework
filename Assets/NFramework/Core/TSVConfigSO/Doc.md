@@ -1,18 +1,22 @@
 # TSV Configuration System
 
-The TSV Configuration System is an editor-friendly, fail-fast data pipeline for Unity under namespace `NFramework`. It converts Tab-Separated Values (TSV) from local disk files or remote web endpoints (such as Google Sheets) directly into strongly typed Unity `ScriptableObject` instances with Odin Inspector integration.
+The TSV Configuration System is an editor-friendly, fail-fast data pipeline for Unity under namespace `NFramework`. It converts Tab-Separated Values (TSV) from local disk files or published Google Sheets TSV endpoints into strongly typed Unity `ScriptableObject` instances with Odin Inspector integration.
 
 ---
 
 ## 1. Key Features
 
+- **Editor-Only Isolation (`#if UNITY_EDITOR`)**: All configuration metadata (`_category`, `_useEnvironmentConfigs`, source settings, `_lastSyncedTime`, `_lastSyncedEnvironment`) and fetch/open logic are compiled only in the Unity Editor. Runtime builds only retain serialized `_items` and `IReadOnlyList<T> Items`, preventing local paths or Google Sheet URLs from leaking into Player builds.
 - **Generic POCO Data Mapping**: Deserializes rows into plain C# objects (`where T : class, new()`) without requiring boilerplate serialization schemas.
 - **Flexible Column Attribute**: Maps table headers to fields or properties using `[TSVColumn("HeaderName")]`. Automatically falls back to member names (case-insensitive, ignoring leading `_`).
 - **Rich Type Support**: Supports primitives (`int`, `long`, `float`, `double`, `decimal`, `bool`, `string`), Enums (by name or number), and delimited collections (`T[]`, `List<T>` separated by `,` or `;`).
-- **Google Sheets URL Auto-Normalization**: Automatically converts standard Google Sheets URLs (e.g. `https://docs.google.com/spreadsheets/d/{id}/edit#gid={gid}`) into direct TSV export endpoints.
-- **Fail-Fast Error Handling**: Strictly conforms to `GEMINI.md`. Skips comment lines (`#`) and empty rows, but immediately logs an error and halts execution if type conversion fails, preventing corrupt game configurations.
-- **Configurable Disk Caching**: Allows caching fetched web TSV files locally (`_enableCache`), defaulting to `Assets/DataCache/TSV/{SOName}.tsv`.
-- **Centralized Odin Editor Window**: Includes `TsvManagerEditorWindow` under `Tools > NFramework > TSV Table Manager` featuring dynamic category tabs, search filtering, inline path edits with automatic dirty marking, pinging, and batch fetching with a progress bar and summary dialog.
+- **Separated Source Settings (`TsvSourceType`)**:
+  - `Local` (`TsvLocalSettings`): Uses relative project paths via `[FilePath(Extensions = "tsv")]`.
+  - `GoogleSheet` (`TsvGoogleSheetSettings`): Separates `GoogleSheetUrl` (used by **Open Source**) from `PublishTsvUrl` (fetched directly without URL rewriting).
+- **TSV & JSON Caching**: `TsvGoogleSheetSettings` supports optional disk caching (`CacheFile`) in `{CachePath}/{AssetName}.tsv` (default folder: `Assets/DataCache/TSV`), or `{CachePath}/{AssetName}.json` when `IsConvertJson` is enabled (indented JSON via `Newtonsoft.Json`).
+- **Multi-Environment Support (`BuildEnvironment`)**: Optional `_useEnvironmentConfigs` toggle on each `TsvConfigSOBase` asset to configure independent `Development`, `Staging`, and `Production` sources resolved automatically from `DeviceHelper.BuildEnvironment`.
+- **Fail-Fast Error Handling**: Strictly conforms to `GEMINI.md`. Missing paths, invalid URLs, or type conversion errors log `Debug.LogError` (with asset name and active `BuildEnvironment`) and abort immediately without fallback.
+- **Centralized Odin Editor Window**: `TsvManagerEditorWindow` under `Tools > NFramework > TSV Config Manager` displays the active `BuildEnvironment`, category tabs, search filtering, `Type` and `Synced Env` columns, inline `Path` editing, `Open` / `Ping` / `Fetch` buttons, and batch async fetching.
 
 ---
 
@@ -21,22 +25,23 @@ The TSV Configuration System is an editor-friendly, fail-fast data pipeline for 
 ```
 TSV Configuration Pipeline
 ├── TSVColumnAttribute              ← [TSVColumn("name")] decoration for POCO fields/properties
-├── TsvParser                       ← Static parsing, type conversion, URL normalization, web/file fetcher
-├── TsvConfigSOBase                 ← Non-generic base ScriptableObject (Metadata, Odin buttons, Fetch abstraction)
-│   └── TsvConfigSO<T>              ← Generic container (List<T> _items, IReadOnlyList<T> Items, OnAfterFetched)
+├── TsvParser                       ← Static parsing, type conversion, direct web/file fetcher
+├── TsvSourceType / Settings        ← (#if UNITY_EDITOR) TsvLocalSettings, TsvGoogleSheetSettings, TsvSourceConfig
+├── TsvConfigSOBase                 ← Non-generic base ScriptableObject (Editor-only metadata, buttons, Fetch abstraction)
+│   └── TsvConfigSO<T>              ← Generic container (Runtime: _items & Items; Editor: Fetch, Cache, OnAfterFetched)
 │       └── ConcreteConfigSO        ← Game-specific table (e.g., ItemTableSO, QuestTableSO)
-└── TsvManagerEditorWindow          ← Odin Editor Window (Tools > NFramework > TSV Table Manager)
+└── TsvManagerEditorWindow          ← Odin Editor Window (Tools > NFramework > TSV Config Manager)
 ```
 
 ### Core Components
 
-| Class / Struct | Role | Key APIs / Properties |
+| Class / Enum | Role | Key APIs / Properties |
 |---|---|---|
 | [`TSVColumnAttribute`](file:///Users/nghia/Projects/nframework/Assets/NFramework/Core/TSVConfigSO/TSVColumnAttribute.cs) | Custom header mapping | `string Name` |
-| [`TsvParser`](file:///Users/nghia/Projects/nframework/Assets/NFramework/Core/TSVConfigSO/TsvParser.cs) | Parsing & network/file fetching | `Parse<T>()`, `NormalizeGoogleSheetUrl()`, `FetchContent()`, `FetchContentAsync()`, `SaveToCache()` |
-| [`TsvConfigSOBase`](file:///Users/nghia/Projects/nframework/Assets/NFramework/Core/TSVConfigSO/TsvConfigSOBase.cs) | Non-generic base for discovery & tooling | `Category`, `TsvPath`, `EnableCache`, `CachePath`, `LastSyncedTime`, `Fetch()`, `FetchAsync()`, `OpenSource()` |
-| [`TsvConfigSO<T>`](file:///Users/nghia/Projects/nframework/Assets/NFramework/Core/TSVConfigSO/TsvConfigSO.cs) | Generic data holder | `IReadOnlyList<T> Items`, `OnAfterFetched()` |
-| [`TsvManagerEditorWindow`](file:///Users/nghia/Projects/nframework/Assets/NFramework/Core/Editor/TSVConfigSO/TsvManagerEditorWindow.cs) | Batch management tool | `Tools > NFramework > TSV Table Manager` |
+| [`TsvParser`](file:///Users/nghia/Projects/nframework/Assets/NFramework/Core/TSVConfigSO/TsvParser.cs) | Parsing & network/file fetching | `Parse<T>()`, `IsWebUrl()`, `FetchContent()`, `FetchContentAsync()`, `SaveToCache()` |
+| [`TsvConfigSOBase`](file:///Users/nghia/Projects/nframework/Assets/NFramework/Core/TSVConfigSO/TsvConfigSOBase.cs) | Non-generic base for discovery & tooling | Editor-only: `Category`, `UseEnvironmentConfigs`, `GetActiveSource()`, `GetSource()`, `LastSyncedTime`, `LastSyncedEnvironment`, `Fetch()`, `FetchAsync()`, `OpenSource()` |
+| [`TsvConfigSO<T>`](file:///Users/nghia/Projects/nframework/Assets/NFramework/Core/TSVConfigSO/TsvConfigSO.cs) | Generic data holder | Runtime: `IReadOnlyList<T> Items` / Editor-only: `Fetch()`, `FetchAsync()`, `OnAfterFetched()` |
+| [`TsvManagerEditorWindow`](file:///Users/nghia/Projects/nframework/Assets/NFramework/Core/Editor/TSVConfigSO/TsvManagerEditorWindow.cs) | Batch management tool | `Tools > NFramework > TSV Config Manager` |
 
 ---
 
@@ -81,7 +86,7 @@ public class ItemData
 
 ### Step 2: Create the ScriptableObject Subclass
 
-Inherit from `TsvConfigSO<T>`. Optionally override `OnAfterFetched()` to build runtime lookup dictionaries or index data.
+Inherit from `TsvConfigSO<T>`. If you override `OnAfterFetched()`, **you must wrap it in `#if UNITY_EDITOR ... #endif`** because `OnAfterFetched()` only exists in the Editor.
 
 ```csharp
 using System.Collections.Generic;
@@ -91,19 +96,13 @@ using NFramework;
 [CreateAssetMenu(fileName = "ItemTableSO", menuName = "Game/Configs/Item Table")]
 public class ItemTableSO : TsvConfigSO<ItemData>
 {
-    private readonly Dictionary<int, ItemData> _lookup = new();
-
-    public ItemData GetItemById(int id) => _lookup.GetValueOrDefault(id);
-
+#if UNITY_EDITOR
     protected override void OnAfterFetched()
     {
         base.OnAfterFetched();
-        _lookup.Clear();
-        foreach (var item in Items)
-        {
-            _lookup[item.Id] = item;
-        }
+        // Editor-only post-fetch validation or indexing
     }
+#endif
 }
 ```
 
@@ -112,10 +111,12 @@ public class ItemTableSO : TsvConfigSO<ItemData>
 1. Right-click in the Project view and select **Create > Game > Configs > Item Table**.
 2. In the Inspector:
    - **Category**: Set group name (e.g., `Items`, `Economy`, `Quests`).
-   - **Tsv Path**: Paste a Google Sheets share URL or local file path (e.g., `Assets/Data/items.tsv`).
-   - **Enable Cache**: Check if you want to store a local copy of downloaded web data.
-3. Click **Fetch / Sync** to download and populate the table immediately.
-4. Click **Open Source** to open the Google Sheet in your web browser or reveal the local file on disk.
+   - **Use Environment Configs**: Leave unchecked for a single `_defaultSource`, or enable to configure separate `_devSource`, `_stagingSource`, and `_prodSource` entries.
+   - **Type**: Choose `Local` or `GoogleSheet`:
+     - `Local`: Set `TargetFilePath` to a project-relative `.tsv` file (e.g., `Assets/Data/items.tsv`).
+     - `GoogleSheet`: Set `GoogleSheetUrl` (for **Open Source** in browser) and `PublishTsvUrl` (direct published TSV URL, e.g., `.../pub?output=tsv`). Optionally enable `CacheFile`, `CachePath` (defaults to `Assets/DataCache/TSV`), and `IsConvertJson`.
+3. Click **Fetch / Sync** to parse and populate `_items`.
+4. Click **Open Source** to open `GoogleSheetUrl` in your browser or reveal the local `.tsv` file in Finder/Explorer.
 
 ### Step 4: Runtime Access
 
@@ -135,42 +136,32 @@ private void Start()
 
 ---
 
-## 4. Google Sheets Setup & URL Normalization
+## 4. Google Sheets Setup
 
-`TsvParser` automatically handles Google Sheets URL conversions. Ensure your sheet sharing settings are set to **"Anyone with the link can view"**.
-
-Supported URL patterns:
-- Standard browser URL:
-  `https://docs.google.com/spreadsheets/d/{SHEET_ID}/edit#gid={GRID_ID}`
-- Browser URL with query parameters:
-  `https://docs.google.com/spreadsheets/d/{SHEET_ID}/edit?gid={GRID_ID}`
-- Base sheet URL (automatically targets tab 0):
-  `https://docs.google.com/spreadsheets/d/{SHEET_ID}/edit`
-- Direct export URL:
-  `https://docs.google.com/spreadsheets/d/{SHEET_ID}/export?format=tsv&gid={GRID_ID}`
-
-All Google Sheets URLs are normalized internally into:
-`https://docs.google.com/spreadsheets/d/{SHEET_ID}/export?format=tsv&gid={GRID_ID}`
+Because `TsvParser` fetches `PublishTsvUrl` directly without rewriting URLs:
+1. In Google Sheets, use **File > Share > Publish to web**, select the target sheet tab, and choose **Tab-separated values (.tsv)**.
+2. Paste the generated `.../pub?output=tsv` link into **Publish Tsv Url**.
+3. Paste the regular editor URL (`https://docs.google.com/spreadsheets/d/{SHEET_ID}/edit#gid={GRID_ID}`) into **Google Sheet Url** so **Open Source** opens the editable sheet.
 
 ---
 
-## 5. Odin Editor Window (`TSV Table Manager`)
+## 5. Odin Editor Window (`TSV Config Manager`)
 
-Open via menu: **Tools > NFramework > TSV Table Manager**
+Open via menu: **Tools > NFramework > TSV Config Manager**
 
 ### Window Capabilities
+- **Environment Banner**: Displays the active `DeviceHelper.BuildEnvironment` (`Development`, `Staging`, or `Production`) read-only at the top.
 - **Category Toolbar**: Dynamically scans all `TsvConfigSOBase` assets and generates tabs (`All`, `Default / Uncategorized`, and any custom category strings).
-- **Search Bar**: Live filters table entries by asset name or TSV path.
+- **Search Bar**: Live filters table entries by asset name or active `FetchPath`.
 - **Select All / Deselect All**: Toggles checkboxes for visible filtered entries only.
-- **Inline Editing**: Allows updating `TsvPath` directly from the window; automatically invokes `EditorUtility.SetDirty`.
-- **Ping**: Selects and highlights the target asset in the Project window.
-- **Status Icons**: Each entry displays a real-time vector status icon with hover tooltips:
-  - `Idle` (Gray circle): Not yet fetched in the current session.
-  - `Fetching` (Blue rotating arrows): Actively fetching data.
-  - `Success` (Green checkmark): Fetch completed successfully.
-  - `Failed` (Red X): Fetch failed (hover tooltip reveals the error message).
-- **Non-Blocking Asynchronous Fetching**: Fetching runs asynchronously via `FetchAsync()` and `HttpClient`, keeping the Unity Editor fully interactive without modal lockups.
-- **In-Window Progress Bar**: Renders a progress bar directly within the editor window showing progress percentage and the currently syncing table, accompanied by a **Cancel Fetch** button.
-- **In-Window Fetch Logs Console**: Embedded scrollable console displaying timestamped, color-coded log entries (`[INFO]`, `[SUCCESS]`, `[ERROR]`) with auto-scroll, clear, and copy-to-clipboard actions.
-- **Individual Fetch**: Asynchronously syncs an individual table, immediately updating its status icon, Last Synced timestamp, and window logs.
-- **Batch Fetch Selected**: Asynchronously syncs all checked tables in sequence with real-time progress and logging.
+- **Columns**: Displays `Selected`, `Status`, `Name`, `Category`, `Type` (`Local` / `GoogleSheet`), `Path` (inline-editable for the active environment's `TargetFilePath` or `PublishTsvUrl`), `LastSynced`, and `Synced Env`.
+- **Actions**: `Open` (calls `OpenSource()`), `Ping` (highlights the asset), and `Fetch` (async single-table sync).
+- **Non-Blocking Asynchronous Batch Fetch**: Syncs all checked tables in sequence with a progress bar, **Cancel Fetch** button, and color-coded **Fetch Logs** console.
+
+---
+
+## 6. Migration Note (From Legacy Schema)
+
+- Legacy `GoogleSheetConfigSO` and `GoogleSheetHelper` have been removed; migrate any remaining tables to subclasses of `TsvConfigSO<T>`.
+- Existing `TsvConfigSO<T>` `.asset` files lose the old `_tsvPath`, `_enableCache`, and `_cachePath` serialized fields (serialized `_items` data is preserved). Re-enter source paths/URLs under `DefaultSource` (or per-environment sources) in the Inspector or `TSV Config Manager`.
+- Any concrete `TsvConfigSO<T>` subclass that overrides `OnAfterFetched()` must wrap that override in `#if UNITY_EDITOR ... #endif` so Player builds compile cleanly.

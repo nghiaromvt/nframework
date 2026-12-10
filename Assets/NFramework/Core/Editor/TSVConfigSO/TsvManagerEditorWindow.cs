@@ -51,12 +51,18 @@ namespace NFramework.Editor
             [ReadOnly, TableColumnWidth(100)]
             public string Category;
 
+            [ReadOnly, TableColumnWidth(85)]
+            public TsvSourceType Type;
+
             [TableColumnWidth(300)]
             [OnValueChanged(nameof(OnPathChanged))]
             public string Path;
 
             [ReadOnly, TableColumnWidth(140)]
             public string LastSynced;
+
+            [ReadOnly, LabelText("Synced Env"), TableColumnWidth(90)]
+            public string SyncedEnv;
 
             [HideInInspector]
             public TsvConfigSOBase Target;
@@ -68,6 +74,15 @@ namespace NFramework.Editor
             public TsvManagerEditorWindow Window;
 
             private bool IsDisabled => Window != null && Window.IsFetching;
+
+            [Button("Open"), TableColumnWidth(50, Resizable = false)]
+            public void Open()
+            {
+                if (Target != null)
+                {
+                    Target.OpenSource();
+                }
+            }
 
             [Button("Ping"), TableColumnWidth(50, Resizable = false)]
             public void Ping()
@@ -96,6 +111,7 @@ namespace NFramework.Editor
                 {
                     await Target.FetchAsync();
                     LastSynced = Target.LastSyncedTime;
+                    SyncedEnv = Target.LastSyncedEnvironment.ToString();
                     Status = FetchStatus.Success;
                     Window?.AddLog(LogLevel.Success, $"Successfully fetched {Name}.");
                 }
@@ -142,9 +158,15 @@ namespace NFramework.Editor
 
             private void OnPathChanged()
             {
-                if (Target != null && Target.TsvPath != Path)
+                if (Target == null)
                 {
-                    Target.TsvPath = Path;
+                    return;
+                }
+
+                var activeSource = Target.GetActiveSource();
+                if (activeSource.FetchPath != Path)
+                {
+                    activeSource.FetchPath = Path;
                     EditorUtility.SetDirty(Target);
                 }
             }
@@ -182,10 +204,10 @@ namespace NFramework.Editor
 
         public bool IsFetching => _isFetching;
 
-        [MenuItem("Tools/NFramework/TSV Table Manager")]
+        [MenuItem("Tools/NFramework/TSV Config Manager")]
         private static void OpenWindow()
         {
-            var window = GetWindow<TsvManagerEditorWindow>("TSV Table Manager");
+            var window = GetWindow<TsvManagerEditorWindow>("TSV Config Manager");
             window.Refresh();
             window.Show();
         }
@@ -205,6 +227,12 @@ namespace NFramework.Editor
                 _cts.Dispose();
                 _cts = null;
             }
+        }
+
+        [OnInspectorGUI, PropertyOrder(-11)]
+        private void DrawEnvironmentBanner()
+        {
+            EditorGUILayout.HelpBox($"Active Build Environment: {DeviceHelper.BuildEnvironment}", MessageType.Info);
         }
 
         [OnInspectorGUI, PropertyOrder(-10)]
@@ -251,13 +279,16 @@ namespace NFramework.Editor
 
             foreach (var asset in assets)
             {
+                var activeSource = asset.GetActiveSource();
                 _allEntries.Add(new TsvTableEntry
                 {
                     Selected = true,
                     Name = asset.name,
                     Category = string.IsNullOrWhiteSpace(asset.Category) ? "Default" : asset.Category,
-                    Path = asset.TsvPath,
+                    Type = activeSource.Type,
+                    Path = activeSource.FetchPath,
                     LastSynced = asset.LastSyncedTime,
+                    SyncedEnv = string.IsNullOrEmpty(asset.LastSyncedTime) ? "-" : asset.LastSyncedEnvironment.ToString(),
                     Target = asset,
                     Window = this,
                     Status = FetchStatus.Idle
@@ -319,6 +350,7 @@ namespace NFramework.Editor
                 {
                     await entry.Target.FetchAsync();
                     entry.LastSynced = entry.Target.LastSyncedTime;
+                    entry.SyncedEnv = entry.Target.LastSyncedEnvironment.ToString();
                     entry.Status = FetchStatus.Success;
                     successCount++;
                     AddLog(LogLevel.Success, $"[{i + 1}/{selected.Count}] Successfully fetched {entry.Name}.");

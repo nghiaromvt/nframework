@@ -5,7 +5,6 @@ using System.Globalization;
 using System.IO;
 using System.Net.Http;
 using System.Reflection;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using UnityEngine;
 
@@ -14,8 +13,6 @@ namespace NFramework
     public static class TsvParser
     {
         private const int WEB_TIMEOUT_SECONDS = 30;
-        private static readonly Regex GoogleSheetIdRegex = new(@"/spreadsheets/d/([a-zA-Z0-9-_]+)", RegexOptions.Compiled);
-        private static readonly Regex GoogleSheetGidRegex = new(@"[#&?]gid=([0-9]+)", RegexOptions.Compiled);
 
         public static List<T> Parse<T>(string tsvContent) where T : class, new()
         {
@@ -92,46 +89,6 @@ namespace NFramework
             return result;
         }
 
-        public static string NormalizeGoogleSheetUrl(string url)
-        {
-            if (string.IsNullOrWhiteSpace(url))
-            {
-                return url;
-            }
-
-            if (!url.Contains("docs.google.com/spreadsheets"))
-            {
-                return url;
-            }
-
-            if (url.Contains("output=tsv") || url.Contains("format=tsv"))
-            {
-                return url;
-            }
-
-            if (url.Contains("/d/e/"))
-            {
-                var pubMatch = Regex.Match(url, @"/spreadsheets/d/e/([a-zA-Z0-9-_]+)");
-                if (pubMatch.Success)
-                {
-                    var token = pubMatch.Groups[1].Value;
-                    return $"https://docs.google.com/spreadsheets/d/e/{token}/pub?output=tsv";
-                }
-            }
-
-            var idMatch = GoogleSheetIdRegex.Match(url);
-            if (!idMatch.Success || idMatch.Groups[1].Value == "e")
-            {
-                return url;
-            }
-
-            var sheetId = idMatch.Groups[1].Value;
-            var gidMatch = GoogleSheetGidRegex.Match(url);
-            var gid = gidMatch.Success ? gidMatch.Groups[1].Value : "0";
-
-            return $"https://docs.google.com/spreadsheets/d/{sheetId}/export?format=tsv&gid={gid}";
-        }
-
         public static bool IsWebUrl(string pathOrUrl)
         {
             if (string.IsNullOrWhiteSpace(pathOrUrl))
@@ -147,10 +104,9 @@ namespace NFramework
         {
             if (IsWebUrl(pathOrUrl))
             {
-                var normalizedUrl = NormalizeGoogleSheetUrl(pathOrUrl);
                 using var httpClient = new HttpClient();
                 httpClient.Timeout = TimeSpan.FromSeconds(WEB_TIMEOUT_SECONDS);
-                var response = httpClient.GetAsync(normalizedUrl).GetAwaiter().GetResult();
+                var response = httpClient.GetAsync(pathOrUrl).GetAwaiter().GetResult();
                 response.EnsureSuccessStatusCode();
                 return response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
             }
@@ -168,10 +124,9 @@ namespace NFramework
         {
             if (IsWebUrl(pathOrUrl))
             {
-                var normalizedUrl = NormalizeGoogleSheetUrl(pathOrUrl);
                 using var httpClient = new HttpClient();
                 httpClient.Timeout = TimeSpan.FromSeconds(WEB_TIMEOUT_SECONDS);
-                var response = await httpClient.GetAsync(normalizedUrl);
+                var response = await httpClient.GetAsync(pathOrUrl);
                 response.EnsureSuccessStatusCode();
                 return await response.Content.ReadAsStringAsync();
             }
