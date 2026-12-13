@@ -11,11 +11,17 @@ namespace NFramework
 {
     public abstract class TsvConfigSO<T> : TsvConfigSOBase where T : class, new()
     {
-        [SerializeField, Searchable] private List<T> _items = new();
+        [SerializeField, Searchable, PropertyOrder(10)] private List<T> _items = new();
 
         public IReadOnlyList<T> Items => _items;
 
 #if UNITY_EDITOR
+        [NonSerialized] private List<T> _previousItems;
+        [NonSerialized] private string _previousSyncedTime;
+        [NonSerialized] private BuildEnvironment _previousSyncedEnvironment;
+        [NonSerialized] private bool _hasSnapshot;
+
+        public override bool CanRevert => _hasSnapshot;
         public override void Fetch()
         {
             var env = DeviceHelper.BuildEnvironment;
@@ -64,9 +70,41 @@ namespace NFramework
             return url;
         }
 
+        public override void RevertLastFetch()
+        {
+            if (!_hasSnapshot)
+            {
+                Debug.LogError($"[TSV] '{name}': No previous snapshot available to revert.");
+                return;
+            }
+
+            _items = _previousItems ?? new List<T>();
+            RestoreLastSyncedMetadata(_previousSyncedTime, _previousSyncedEnvironment);
+            _previousItems = null;
+            _hasSnapshot = false;
+            SetLastDiff(null);
+            OnAfterFetched();
+            UnityEditor.EditorUtility.SetDirty(this);
+        }
+
+        public override void ClearDiff()
+        {
+            base.ClearDiff();
+            _previousItems = null;
+            _hasSnapshot = false;
+        }
+
         private void ProcessRawTsv(string rawContent, TsvSourceConfig source, BuildEnvironment env)
         {
-            _items = TsvParser.Parse<T>(rawContent);
+            var newItems = TsvParser.Parse<T>(rawContent);
+
+            _previousItems = _items != null ? new List<T>(_items) : new List<T>();
+            _previousSyncedTime = LastSyncedTime;
+            _previousSyncedEnvironment = LastSyncedEnvironment;
+            _hasSnapshot = true;
+
+            SetLastDiff(TsvDiffCalculator.Compute(_previousItems, newItems));
+            _items = newItems;
 
             if (source.Type == TsvSourceType.GoogleSheet && source.GoogleSheetSettings.CacheFile)
             {

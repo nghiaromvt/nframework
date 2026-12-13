@@ -64,6 +64,10 @@ namespace NFramework.Editor
             [ReadOnly, LabelText("Synced Env"), TableColumnWidth(90)]
             public string SyncedEnv;
 
+            [ShowInInspector, LabelText("Diff"), TableColumnWidth(95, Resizable = false)]
+            [CustomValueDrawer(nameof(DrawDiffButton))]
+            public string DiffSummary = "-";
+
             [HideInInspector]
             public TsvConfigSOBase Target;
 
@@ -112,8 +116,9 @@ namespace NFramework.Editor
                     await Target.FetchAsync();
                     LastSynced = Target.LastSyncedTime;
                     SyncedEnv = Target.LastSyncedEnvironment.ToString();
+                    DiffSummary = Target.LastDiff != null ? Target.LastDiff.GetSummaryText() : "-";
                     Status = FetchStatus.Success;
-                    Window?.AddLog(LogLevel.Success, $"Successfully fetched {Name}.");
+                    Window?.AddLog(LogLevel.Success, $"Successfully fetched {Name} ({DiffSummary}).");
                 }
                 catch (Exception ex)
                 {
@@ -154,6 +159,42 @@ namespace NFramework.Editor
                 }
 
                 return status;
+            }
+
+            private string DrawDiffButton(string value, GUIContent label)
+            {
+                if (Target == null || Target.LastDiff == null)
+                {
+                    EditorGUILayout.LabelField("-", EditorStyles.centeredGreyMiniLabel);
+                    return value;
+                }
+
+                var prevBg = GUI.backgroundColor;
+                GUI.backgroundColor = Target.LastDiff.HasChanges
+                    ? new Color(1f, 0.85f, 0.35f)
+                    : new Color(0.65f, 0.85f, 0.65f);
+
+                if (GUILayout.Button(value, EditorStyles.miniButton))
+                {
+                    TsvDiffEditorWindow.Open(Target, OnReverted);
+                }
+
+                GUI.backgroundColor = prevBg;
+                return value;
+            }
+
+            private void OnReverted()
+            {
+                if (Target == null)
+                {
+                    return;
+                }
+
+                LastSynced = Target.LastSyncedTime;
+                SyncedEnv = string.IsNullOrEmpty(Target.LastSyncedTime) ? "-" : Target.LastSyncedEnvironment.ToString();
+                DiffSummary = "-";
+                Window?.AddLog(LogLevel.Info, $"Reverted {Name} to previous snapshot.");
+                Window?.Repaint();
             }
 
             private void OnPathChanged()
@@ -289,6 +330,7 @@ namespace NFramework.Editor
                     Path = activeSource.FetchPath,
                     LastSynced = asset.LastSyncedTime,
                     SyncedEnv = string.IsNullOrEmpty(asset.LastSyncedTime) ? "-" : asset.LastSyncedEnvironment.ToString(),
+                    DiffSummary = asset.LastDiff != null ? asset.LastDiff.GetSummaryText() : "-",
                     Target = asset,
                     Window = this,
                     Status = FetchStatus.Idle
@@ -351,9 +393,10 @@ namespace NFramework.Editor
                     await entry.Target.FetchAsync();
                     entry.LastSynced = entry.Target.LastSyncedTime;
                     entry.SyncedEnv = entry.Target.LastSyncedEnvironment.ToString();
+                    entry.DiffSummary = entry.Target.LastDiff != null ? entry.Target.LastDiff.GetSummaryText() : "-";
                     entry.Status = FetchStatus.Success;
                     successCount++;
-                    AddLog(LogLevel.Success, $"[{i + 1}/{selected.Count}] Successfully fetched {entry.Name}.");
+                    AddLog(LogLevel.Success, $"[{i + 1}/{selected.Count}] Successfully fetched {entry.Name} ({entry.DiffSummary}).");
                 }
                 catch (Exception ex)
                 {

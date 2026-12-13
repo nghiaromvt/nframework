@@ -94,5 +94,60 @@ namespace NFramework.Core.Tests
 
             Object.DestroyImmediate(so);
         }
+
+        [Test]
+        public void Fetch_TracksDiffAndSupportsRevert()
+        {
+            var so = ScriptableObject.CreateInstance<SampleItemTableSO>();
+            so.DefaultSource.LocalSettings.TargetFilePath = _tempTsvFile;
+
+            // 1. Initial fetch: 2 rows added
+            so.Fetch();
+            Assert.IsNotNull(so.LastDiff);
+            Assert.IsTrue(so.LastDiff.HasChanges);
+            Assert.AreEqual(2, so.LastDiff.AddedCount);
+            Assert.AreEqual(0, so.LastDiff.ModifiedCount);
+            Assert.AreEqual(0, so.LastDiff.RemovedCount);
+            Assert.AreEqual("+2", so.LastDiff.GetSummaryText());
+            Assert.IsTrue(so.CanRevert);
+
+            var firstSyncedTime = so.LastSyncedTime;
+
+            // 2. Re-fetch identical content: no changes
+            so.Fetch();
+            Assert.IsFalse(so.LastDiff.HasChanges);
+            Assert.AreEqual(2, so.LastDiff.UnchangedCount);
+            Assert.AreEqual("No changes", so.LastDiff.GetSummaryText());
+
+            // 3. Modify row 0, keep row 1, add row 2
+            var updatedTsv =
+                "Item ID\tItem Name\tprice\tIsAvailable\tRarity\tAttributes\n" +
+                "1\tExcalibur\t1500.5\ttrue\tLegendary\tHoly,Fire\n" +
+                "2\tHealing Potion\t25.0\t1\tCommon\tRestoresHP;Drinkable\n" +
+                "3\tMana Potion\t30.0\ttrue\tRare\tRestoresMP\n";
+            File.WriteAllText(_tempTsvFile, updatedTsv);
+
+            so.Fetch();
+            Assert.AreEqual(1, so.LastDiff.AddedCount);
+            Assert.AreEqual(1, so.LastDiff.ModifiedCount);
+            Assert.AreEqual(0, so.LastDiff.RemovedCount);
+            Assert.AreEqual(1, so.LastDiff.UnchangedCount);
+            Assert.AreEqual("+1 ~1", so.LastDiff.GetSummaryText());
+
+            var modifiedRow = so.LastDiff.Rows[0];
+            Assert.AreEqual(TsvRowDiffType.Modified, modifiedRow.ChangeType);
+            Assert.AreEqual(0, modifiedRow.RowIndex);
+            Assert.AreEqual(2, modifiedRow.Fields.Count);
+
+            // 4. Revert restores previous 2 items and clears diff
+            so.RevertLastFetch();
+            Assert.AreEqual(2, so.Items.Count);
+            Assert.AreEqual(1000.5f, so.Items[0].Price, 0.001f);
+            Assert.AreEqual(firstSyncedTime, so.LastSyncedTime);
+            Assert.IsNull(so.LastDiff);
+            Assert.IsFalse(so.CanRevert);
+
+            Object.DestroyImmediate(so);
+        }
     }
 }

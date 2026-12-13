@@ -15,8 +15,10 @@ The TSV Configuration System is an editor-friendly, fail-fast data pipeline for 
   - `GoogleSheet` (`TsvGoogleSheetSettings`): Separates `GoogleSheetUrl` (used by **Open Source**) from `PublishTsvUrl` (fetched directly without URL rewriting).
 - **TSV & JSON Caching**: `TsvGoogleSheetSettings` supports optional disk caching (`CacheFile`) in `{CachePath}/{AssetName}.tsv` (default folder: `Assets/DataCache/TSV`), or `{CachePath}/{AssetName}.json` when `IsConvertJson` is enabled (indented JSON via `Newtonsoft.Json`).
 - **Multi-Environment Support (`BuildEnvironment`)**: Optional `_useEnvironmentConfigs` toggle on each `TsvConfigSOBase` asset to configure independent `Development`, `Staging`, and `Production` sources resolved automatically from `DeviceHelper.BuildEnvironment`.
+- **Tabbed Odin Inspector (`Settings` / `Diff` + Data Below)**: Pinned top header with active environment, `Last Synced` status, `Last Fetch` diff summary badge, and quick `Fetch / Sync` + `Open Source` buttons; `Settings` and `Diff` tabs above, with `_items` rendered directly below the tabs.
+- **In-Memory Fetch Diff & Revert**: Index-based, field-level diff computed automatically on every fetch (`+Added`, `~Modified`, `-Removed`, `Unchanged`) with filtering, search, and one-click `Revert` to the previous snapshot (editor-only, non-serialized so `.asset` files stay clean).
 - **Fail-Fast Error Handling**: Strictly conforms to `GEMINI.md`. Missing paths, invalid URLs, or type conversion errors log `Debug.LogError` (with asset name and active `BuildEnvironment`) and abort immediately without fallback.
-- **Centralized Odin Editor Window**: `TsvManagerEditorWindow` under `Tools > NFramework > TSV Config Manager` displays the active `BuildEnvironment`, category tabs, search filtering, `Type` and `Synced Env` columns, inline `Path` editing, `Open` / `Ping` / `Fetch` buttons, and batch async fetching.
+- **Centralized Odin Editor Window**: `TsvManagerEditorWindow` under `Tools > NFramework > TSV Config Manager` displays the active `BuildEnvironment`, category tabs, search filtering, `Type`, `Synced Env`, and `Diff` columns (with popup `TsvDiffEditorWindow` viewer), inline `Path` editing, `Open` / `Ping` / `Fetch` buttons, and batch async fetching.
 
 ---
 
@@ -26,10 +28,12 @@ The TSV Configuration System is an editor-friendly, fail-fast data pipeline for 
 TSV Configuration Pipeline
 ├── TSVColumnAttribute              ← [TSVColumn("name")] decoration for POCO fields/properties
 ├── TsvParser                       ← Static parsing, type conversion, direct web/file fetcher
+├── TsvDiff / TsvDiffCalculator     ← (#if UNITY_EDITOR) Index-based, field-level diff model & calculator
 ├── TsvSourceType / Settings        ← (#if UNITY_EDITOR) TsvLocalSettings, TsvGoogleSheetSettings, TsvSourceConfig
-├── TsvConfigSOBase                 ← Non-generic base ScriptableObject (Editor-only metadata, buttons, Fetch abstraction)
-│   └── TsvConfigSO<T>              ← Generic container (Runtime: _items & Items; Editor: Fetch, Cache, OnAfterFetched)
+├── TsvConfigSOBase                 ← Non-generic base ScriptableObject (Pinned header, Settings/Diff tabs, Fetch/Revert abstraction)
+│   └── TsvConfigSO<T>              ← Generic container (Runtime: _items below tabs; Editor: Fetch, Diff, Snapshot/Revert, Cache)
 │       └── ConcreteConfigSO        ← Game-specific table (e.g., ItemTableSO, QuestTableSO)
+├── TsvDiffDrawer / Window          ← Shared IMGUI Diff renderer & popup TsvDiffEditorWindow
 └── TsvManagerEditorWindow          ← Odin Editor Window (Tools > NFramework > TSV Config Manager)
 ```
 
