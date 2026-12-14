@@ -34,6 +34,7 @@ namespace NFramework.UI
         private CancellationTokenSource _openCts;
         private UniTask? _closingTask;
         private bool _isInteractBlocked;
+        private UILayer? _overrideLayer;
 
         #endregion
 
@@ -44,7 +45,8 @@ namespace NFramework.UI
         [field: SerializeField, ReadOnly] public string DefineKeyConstName { get; internal set; }
         [field: SerializeField, ReadOnly] public string Key { get; internal set; }
 
-        public UILayer UILayer => _uiLayer;
+        public UILayer DefaultUILayer => _uiLayer;
+        public UILayer UILayer => _overrideLayer ?? _uiLayer;
         public bool PauseGameStatus { get; protected set; }
         public string ID { get; private set; }
         public bool IsFromResources { get; private set; }
@@ -144,6 +146,11 @@ namespace NFramework.UI
         public UniTask CloseSelf(bool destroy = false, bool ignoreAnim = false, CancellationToken cancellationToken = default)
         {
             return UIManager.Close(this, destroy, ignoreAnim, cancellationToken);
+        }
+
+        internal void SetOverrideLayer(UILayer? overrideLayer)
+        {
+            _overrideLayer = overrideLayer;
         }
 
         protected virtual void OnInitialized()
@@ -494,5 +501,6 @@ namespace NFramework.UI
         public enum EPauseGameStatus { UseDefault, Pause, NoPause }
 
         public EPauseGameStatus PauseStatus;
+        public UILayer? OverrideLayer;
     }
 }

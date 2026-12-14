@@ -61,7 +61,7 @@ Mỗi layer là một `RectTransform` con chứa `Canvas`, `GraphicRaycaster`, v
 | `UIViewExtensions` | Các extension method tiện ích cho `UIView` (`WaitForOpenComplete`, `WaitForCloseComplete`) |
 | `UIViewAssetPostprocessor` | Tự động cập nhật và validate Key của UIView khi di chuyển file hoặc thay đổi Addressable |
 | `UILayer` | Enum định nghĩa thứ tự layer (Background → AlwaysOnTop) |
-| `UIInputData` | Base class dữ liệu truyền vào khi mở view (chứa `PauseStatus`, có thể kế thừa) |
+| `UIInputData` | Base class dữ liệu truyền vào khi mở view (chứa `PauseStatus`, `OverrideLayer`, có thể kế thừa) |
 | `InvertedMaskImage` | Image hỗ trợ inverted mask stencil không gây leak bộ nhớ |
 | `GraphicGreyscaleHandler<T>` | Generic base class cho các component chuyển màu xám (greyscale) |
 
@@ -237,6 +237,7 @@ Mọi phương thức async đều hỗ trợ tham số `CancellationToken cance
 UIManager.OpenResources<SettingsView>(UIDefine.SettingsPopup);
 UIManager.OpenResources<SettingsView>(UIDefine.SettingsPopup, new SettingsView.InputData { currentVolume = 0.8f });
 UIManager.OpenResources(UIDefine.SettingsPopup);
+UIManager.OpenResources(UIDefine.ConfirmPopup, new UIInputData { OverrideLayer = UILayer.AlwaysOnTop });
 
 // === Resources (bất đồng bộ) ===
 var view = await UIManager.OpenResourcesAsync<SettingsView>(UIDefine.SettingsPopup, cancellationToken: ct);
@@ -246,6 +247,12 @@ var view = await UIManager.OpenResourcesAsync<SettingsView>(UIDefine.SettingsPop
 var view = await UIManager.OpenAddressables<SettingsView>(UIDefine.SettingsPopup, cancellationToken: ct);
 var view = await UIManager.OpenAddressables<SettingsView>(UIDefine.SettingsPopup, inputData, controlInteract: true, cancellationToken: ct);
 ```
+
+> [!TIP]
+> **Override `UILayer` lúc mở (`UIInputData.OverrideLayer`)**:
+> - `UIView.DefaultUILayer` luôn giữ layer mặc định đã cấu hình trên prefab; `UIView.UILayer` trả về layer hiệu lực hiện tại (`OverrideLayer ?? DefaultUILayer`).
+> - Khi đóng và đưa về cache (`destroy: false`), `OverrideLayer` được reset về `null`; nếu mở lại từ cache với layer khác, `UIManager` tự động reparent sang container tương ứng.
+> - Guard chống mở trùng `UILayer.Screen` chỉ áp dụng khi `OverrideLayer` là `null` hoặc `UILayer.Screen`.
 
 ### Đóng View
 
@@ -412,6 +419,10 @@ Bao gồm:
 ---
 
 ## Changelog
+
+### 2026-12-14
+- **`UIInputData.OverrideLayer`**: Hỗ trợ override `UILayer` động khi mở view, tự động reparent khi tái sử dụng từ cache và reset override khi đóng vào cache.
+- **`UIView.DefaultUILayer`**: Bổ sung property đọc layer mặc định trên prefab (`_uiLayer`), trong khi `UIView.UILayer` trả về layer hiệu lực hiện tại.
 
 ### 2026-10-23
 - **`UIView.Initialize`**: Chuyển thành non-virtual method để bảo toàn logic cốt lõi (ID, flag `_initialized`, cache animations).

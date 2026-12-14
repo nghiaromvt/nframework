@@ -161,7 +161,11 @@ namespace NFramework.UI
                 return null;
             }
 
-            if (TryGetOpenedScreen(id, out var openedScreen))
+            var overrideLayer = inputData?.OverrideLayer;
+            if (!ValidateOverrideLayer(overrideLayer, nameof(OpenAddressables)))
+                return null;
+
+            if ((overrideLayer == null || overrideLayer == UILayer.Screen) && TryGetOpenedScreen(id, out var openedScreen))
             {
                 Log($"Screen [{id}] is already opened or opening. Skipping OpenAddressables.");
                 return openedScreen as T;
@@ -177,7 +181,7 @@ namespace NFramework.UI
             if (hasCachedView)
                 view = OpenViewFromCached<T>(id);
             else
-                view = await LoadAndInstantiateViewAddressables<T>(id, ct);
+                view = await LoadAndInstantiateViewAddressables<T>(id, ct, overrideLayer);
         
             FinalizeOpen(view, inputData);
         
@@ -201,7 +205,11 @@ namespace NFramework.UI
                 return null;
             }
 
-            if (TryGetOpenedScreen(id, out var openedScreen))
+            var overrideLayer = inputData?.OverrideLayer;
+            if (!ValidateOverrideLayer(overrideLayer, nameof(OpenResources)))
+                return null;
+
+            if ((overrideLayer == null || overrideLayer == UILayer.Screen) && TryGetOpenedScreen(id, out var openedScreen))
             {
                 Log($"Screen [{id}] is already opened or opening. Skipping OpenResources.");
                 return openedScreen as T;
@@ -213,7 +221,7 @@ namespace NFramework.UI
             if (hasCachedView)
                 view = OpenViewFromCached<T>(id);
             else
-                view = LoadAndInstantiateViewResources<T>(id);
+                view = LoadAndInstantiateViewResources<T>(id, overrideLayer);
 
             FinalizeOpen(view, inputData);
 
@@ -234,7 +242,11 @@ namespace NFramework.UI
                 return null;
             }
 
-            if (TryGetOpenedScreen(id, out var openedScreen))
+            var overrideLayer = inputData?.OverrideLayer;
+            if (!ValidateOverrideLayer(overrideLayer, nameof(OpenResourcesAsync)))
+                return null;
+
+            if ((overrideLayer == null || overrideLayer == UILayer.Screen) && TryGetOpenedScreen(id, out var openedScreen))
             {
                 Log($"Screen [{id}] is already opened or opening. Skipping OpenResourcesAsync.");
                 return openedScreen as T;
@@ -250,7 +262,7 @@ namespace NFramework.UI
             if (hasCachedView)
                 view = OpenViewFromCached<T>(id);
             else
-                view = await LoadAndInstantiateViewResourcesAsync<T>(id, ct);
+                view = await LoadAndInstantiateViewResourcesAsync<T>(id, ct, overrideLayer);
 
             FinalizeOpen(view, inputData);
             
@@ -314,6 +326,7 @@ namespace NFramework.UI
             }
             else
             {
+                view.SetOverrideLayer(null);
                 view.gameObject.SetActive(false);
                 I._cachedView[view.ID].Push(view);
             }
@@ -395,7 +408,7 @@ namespace NFramework.UI
             }
         
             var prefab = handle.Result.GetComponent<UIView>();
-            var cached = Instantiate(prefab, I._layerRectTfDict[prefab.UILayer]);
+            var cached = Instantiate(prefab, I._layerRectTfDict[prefab.DefaultUILayer]);
             cached.Initialize(id);
             cached.gameObject.SetActive(false);
             I._cachedView[id].Push(cached);
@@ -418,7 +431,7 @@ namespace NFramework.UI
                 return false;
             }
             
-            var cached = Instantiate(prefab, I._layerRectTfDict[prefab.UILayer]);
+            var cached = Instantiate(prefab, I._layerRectTfDict[prefab.DefaultUILayer]);
             cached.Initialize(id, isFromResources: true);
             cached.gameObject.SetActive(false);
             I._cachedView[id].Push(cached);
@@ -827,13 +840,34 @@ namespace NFramework.UI
                 : CancellationTokenSource.CreateLinkedTokenSource(token, I.destroyCancellationToken).Token;
         }
 
+        private static bool ValidateOverrideLayer(UILayer? overrideLayer, string methodName)
+        {
+            if (!overrideLayer.HasValue || I._layerRectTfDict.ContainsKey(overrideLayer.Value))
+                return true;
+
+            LogError($"{methodName} failed: override layer [{overrideLayer.Value}] is not configured in UIManager");
+            return false;
+        }
+
         private static void FinalizeOpen(UIView view, UIInputData inputData)
         {
             if (view == null) return;
 
+            var overrideLayer = inputData?.OverrideLayer;
+            var targetLayer = overrideLayer ?? view.DefaultUILayer;
+            if (!I._layerRectTfDict.TryGetValue(targetLayer, out var targetContainer))
+            {
+                LogError($"FinalizeOpen failed: layer [{targetLayer}] is not configured in UIManager");
+                return;
+            }
+
+            view.SetOverrideLayer(overrideLayer);
+            if (view.transform.parent != targetContainer)
+                view.transform.SetParent(targetContainer, false);
+
             view.transform.SetAsLastSibling();
             view.OnOpen(inputData);
-            I._openedView[view.UILayer].Add(view);
+            I._openedView[targetLayer].Add(view);
             OnOpenedView?.Invoke(view, inputData);
         }
 
@@ -851,7 +885,7 @@ namespace NFramework.UI
         }
 
 #if ADDRESSABLES
-        private static async UniTask<T> LoadAndInstantiateViewAddressables<T>(string id, CancellationToken cancellationToken) where T : UIView
+        private static async UniTask<T> LoadAndInstantiateViewAddressables<T>(string id, CancellationToken cancellationToken, UILayer? overrideLayer = null) where T : UIView
         {
             await UniTask.WaitUntil(() => !I._unloadingAddressableViewIds.Contains(id), cancellationToken: cancellationToken);
             
@@ -868,13 +902,13 @@ namespace NFramework.UI
             }
         
             var prefab = handle.Result.GetComponent<T>();
-            var view = Instantiate(prefab, I._layerRectTfDict[prefab.UILayer]);
+            var view = Instantiate(prefab, I._layerRectTfDict[overrideLayer ?? prefab.DefaultUILayer]);
             view.Initialize(id);
             return view;
         }
 #endif
 
-        private static T LoadAndInstantiateViewResources<T>(string id) where T : UIView
+        private static T LoadAndInstantiateViewResources<T>(string id, UILayer? overrideLayer = null) where T : UIView
         {
             var temp = Resources.Load<UIView>(id);
             if (temp is not T prefab)
@@ -883,12 +917,12 @@ namespace NFramework.UI
                 return null;
             }
             
-            var view = Instantiate(prefab, I._layerRectTfDict[prefab.UILayer]);
+            var view = Instantiate(prefab, I._layerRectTfDict[overrideLayer ?? prefab.DefaultUILayer]);
             view.Initialize(id, isFromResources: true);
             return view;
         }
 
-        private static async UniTask<T> LoadAndInstantiateViewResourcesAsync<T>(string id, CancellationToken cancellationToken) where T : UIView
+        private static async UniTask<T> LoadAndInstantiateViewResourcesAsync<T>(string id, CancellationToken cancellationToken, UILayer? overrideLayer = null) where T : UIView
         {
             var request = Resources.LoadAsync<UIView>(id);
             var temp = await request.WithCancellation(cancellationToken);
@@ -898,7 +932,7 @@ namespace NFramework.UI
                 return null;
             }
             
-            var view = Instantiate(prefab, I._layerRectTfDict[prefab.UILayer]);
+            var view = Instantiate(prefab, I._layerRectTfDict[overrideLayer ?? prefab.DefaultUILayer]);
             view.Initialize(id, isFromResources: true);
             return view;
         }
